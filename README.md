@@ -31,10 +31,8 @@ This project includes components from:
 - [`10-ace-configurable-allowed-targets`](./src/patches/common/10-ace-configurable-allowed-targets.patch): makes the embedded ACE proxy's allowed `CONNECT` targets configurable via `-ace-allowed-target` and dials public addresses only
 - [`20-startup-validation`](./src/patches/common/20-startup-validation.patch): rejects stray positional arguments, invalid TLS hostnames, and empty mesh targets at startup
 - [`30-derp-correctness`](./src/patches/common/30-derp-correctness.patch): fixes reconnect notifications, mesh forwarding errors, drop attribution, and queue timing
-- [`tag/10-derp-keepalive-timer`](./src/patches/common/tag/10-derp-keepalive-timer.patch): backports upstream `main`'s keepalive timer race fix to the release pin
 - [`10-derp-reader-buffer`](./src/patches/performance/10-derp-reader-buffer.patch): 4 KiB standing read buffer (up from 1 KiB)
 - [`20-derp-sendqueue-deadline`](./src/patches/performance/20-derp-sendqueue-deadline.patch): 256-packet send queues that drop by age instead of only by depth
-- [`tag/10-derp-writer-buffer`](./src/patches/performance/tag/10-derp-writer-buffer.patch): 16 KiB pooled write buffers (up from 2 KiB) on the release pin, matching upstream `main`
 
 ## Container Images
 
@@ -70,28 +68,27 @@ docker run -d \
 
 ### Environment Variables in Container Images
 
-| Variable                               | Default                      | Description                                                                |
-| -------------------------------------- | ---------------------------- | -------------------------------------------------------------------------- |
-| `DERP_DOMAIN`                          | _(empty)_                    | Hostname for the DERP server (required for TLS)                            |
-| `DERP_CONFIG`                          | `/var/lib/derper/derper.key` | Persistent server identity file                                            |
-| `DERP_CERT_MODE`                       | `letsencrypt`                | Certificate mode (`letsencrypt`, `manual`, `gcp`)                          |
-| `DERP_CERT_DIR`                        | `/var/lib/derper/certs`      | Directory for TLS certificates                                             |
-| `DERP_ACME_EMAIL`                      | _(empty)_                    | ACME account contact email address                                         |
-| `DERP_ADDR`                            | `:443`                       | HTTPS listen address                                                       |
-| `DERP_STUN`                            | `true`                       | Enable STUN server                                                         |
-| `DERP_STUN_PORT`                       | `3478`                       | STUN listen port                                                           |
-| `DERP_HTTP_PORT`                       | `80`                         | HTTP listen port                                                           |
-| `DERP_HOME`                            | _(empty)_                    | Root path: URL, `blank`, or empty for default                              |
-| `DERP_BOOTSTRAP_DNS_NAMES`             | _(empty)_                    | Comma-separated hostnames for /bootstrap-dns                               |
-| `DERP_UNPUBLISHED_BOOTSTRAP_DNS_NAMES` | _(empty)_                    | Unpublished /bootstrap-dns hostnames                                       |
-| `DERP_VERIFY_CLIENTS`                  | `false`                      | Verify clients through a mounted tailscaled socket                         |
-| `DERP_VERIFY_CLIENT_URL`               | _(empty)_                    | URL for client verification                                                |
-| `DERP_VERIFY_CLIENT_URL_FAIL_OPEN`     | `true`                       | Allow clients if verification URL is unreachable                           |
-| `DERP_MESH_PSK_FILE`                   | _(empty)_                    | Path to mounted mesh pre-shared key file                                   |
-| `TAILSCALE_DERPER_MESH_KEY`            | _(empty)_                    | Mesh key written to a private runtime file; overrides `DERP_MESH_PSK_FILE` |
-| `DERP_MESH_WITH`                       | _(empty)_                    | Comma-separated DERP hostnames to mesh with                                |
-| `DERP_ACE`                             | `false`                      | Enable the embedded ACE `CONNECT` proxy (`-ace`)                           |
-| `DERP_ACE_ALLOWED_TARGET`              | `controlplane.tailscale.com` | ACE allow-list of control-plane hostnames (`-ace-allowed-target`)          |
+| Variable                           | Default                      | Description                                                                |
+| ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------- |
+| `DERP_DOMAIN`                      | _(empty)_                    | Hostname for the DERP server (required for TLS)                            |
+| `DERP_CONFIG`                      | `/var/lib/derper/derper.key` | Persistent server identity file                                            |
+| `DERP_CERT_MODE`                   | `letsencrypt`                | Certificate mode (`letsencrypt`, `manual`, `gcp`)                          |
+| `DERP_CERT_DIR`                    | `/var/lib/derper/certs`      | Directory for TLS certificates                                             |
+| `DERP_ACME_EMAIL`                  | _(empty)_                    | ACME account contact email address                                         |
+| `DERP_ADDR`                        | `:443`                       | HTTPS listen address                                                       |
+| `DERP_STUN`                        | `true`                       | Enable STUN server                                                         |
+| `DERP_STUN_PORT`                   | `3478`                       | STUN listen port                                                           |
+| `DERP_HTTP_PORT`                   | `80`                         | HTTP listen port                                                           |
+| `DERP_HOME`                        | _(empty)_                    | Root path: URL, `blank`, or empty for default                              |
+| `DERP_BOOTSTRAP_DNS_NAMES`         | _(empty)_                    | Comma-separated /bootstrap-dns hostnames; Tailscale's own names only       |
+| `DERP_VERIFY_CLIENTS`              | `false`                      | Verify clients through a mounted tailscaled socket                         |
+| `DERP_VERIFY_CLIENT_URL`           | _(empty)_                    | URL for client verification                                                |
+| `DERP_VERIFY_CLIENT_URL_FAIL_OPEN` | `true`                       | Allow clients if verification URL is unreachable                           |
+| `DERP_MESH_PSK_FILE`               | _(empty)_                    | Path to mounted mesh pre-shared key file                                   |
+| `TAILSCALE_DERPER_MESH_KEY`        | _(empty)_                    | Mesh key written to a private runtime file; overrides `DERP_MESH_PSK_FILE` |
+| `DERP_MESH_WITH`                   | _(empty)_                    | Comma-separated DERP hostnames to mesh with                                |
+| `DERP_ACE`                         | `false`                      | Enable the embedded ACE `CONNECT` proxy (`-ace`)                           |
+| `DERP_ACE_ALLOWED_TARGET`          | `controlplane.tailscale.com` | ACE allow-list of control-plane hostnames (`-ace-allowed-target`)          |
 
 #### Tuning via Environment Variables in Container Images
 
