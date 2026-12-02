@@ -125,3 +125,15 @@ index c6260b7..81dc639 100644
  		if !more {
  			pend &^= bit
  		}
+diff --git a/derp/derpserver/derpserver_test.go b/derp/derpserver/derpserver_test.go
+index d216a08..65f6003 100644
+--- a/derp/derpserver/derpserver_test.go
++++ b/derp/derpserver/derpserver_test.go
+@@ -1198,6 +1198,7 @@ func newForwardTestEnv(tb testing.TB, numDsts int, deliver bool) *forwardTestEnv
+ 	// one destination's writer drains, and with the default depth
+ 	// of 32 the server would drop the oldest queued packets.
+ 	s.perClientSendQueueDepth = 4096
++	s.perClientSendQueueMaxAge = 0
+ 
+ 	ln, err := net.Listen("tcp", "127.0.0.1:0")
+ 	if err != nil {

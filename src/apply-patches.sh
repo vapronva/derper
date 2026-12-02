@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 shopt -s nullglob
+unset CDPATH
 
 usage() {
     echo "usage: bash src/apply-patches.sh light|performance tag|main <source-dir>" >&2
@@ -32,4 +33,4 @@ done
 printf 'Patching %s with:\n' "$source_dir"
 printf '  %s\n' "${patches[@]#"$patches_dir/"}"
 patch_set=$(cat -- "${patches[@]}")
-GIT_CEILING_DIRECTORIES=$(cd -- "$source_dir/.." && pwd) git -C "$source_dir" apply <<<"$patch_set"
+GIT_CEILING_DIRECTORIES=$(cd -P -- "$source_dir/.." && pwd) git -C "$source_dir" apply <<<"$patch_set"

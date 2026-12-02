@@ -91,6 +91,10 @@ docker run -d \
 | `DERP_ACE`                         | `false`                      | Enable the embedded ACE `CONNECT` proxy (`-ace`)                           |
 | `DERP_ACE_ALLOWED_TARGET`          | `controlplane.tailscale.com` | ACE allow-list of control-plane hostnames (`-ace-allowed-target`)          |
 
+`DERP_VERIFY_CLIENTS` and `DERP_VERIFY_CLIENT_URL` do not apply to ACE: with `DERP_ACE=true`, anyone who can reach the TLS listener can open `CONNECT` tunnels to the allow-listed hosts.
+
+Tailscale clients from 1.106 on only ask DERP for Tailscale's own hostnames. Other `DERP_BOOTSTRAP_DNS_NAMES` entries are still published at `/bootstrap-dns`, where only older clients look them up.
+
 #### Tuning via Environment Variables in Container Images
 
 | Variable                                         | Default                   | Description                                                                                                      |
