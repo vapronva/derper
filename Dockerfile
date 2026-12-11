@@ -1,6 +1,6 @@
 ARG RUNTIME=alpine
 
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.4-alpine AS builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.5-alpine AS builder
 
 RUN apk add --no-cache bash git
 

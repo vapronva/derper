@@ -1,58 +1,36 @@
 diff --git a/derp/derpserver/derpserver.go b/derp/derpserver/derpserver.go
-index c6260b7..81dc639 100644
+index c6260b7..7205f21 100644
 --- a/derp/derpserver/derpserver.go
 +++ b/derp/derpserver/derpserver.go
-@@ -86,9 +86,10 @@ func init() {
+@@ -86,7 +86,7 @@ func init() {
  }
  
  const (
 -	defaultPerClientSendQueueDepth = 32 // default packets buffered for sending
--	DefaultTCPWiteTimeout          = 2 * time.Second
--	privilegedWriteTimeout         = 30 * time.Second // for clients with the mesh key
-+	defaultPerClientSendQueueDepth  = 256 // default packets buffered for sending
-+	defaultPerClientSendQueueMaxAge = 3 * time.Millisecond
-+	DefaultTCPWiteTimeout           = 2 * time.Second
-+	privilegedWriteTimeout          = 30 * time.Second // for clients with the mesh key
++	defaultPerClientSendQueueDepth = 256 // default packets buffered for sending
+ 	DefaultTCPWiteTimeout          = 2 * time.Second
+ 	privilegedWriteTimeout         = 30 * time.Second // for clients with the mesh key
  )
- 
- // getPerClientSendQueueDepth returns the per-client send queue depth,
-@@ -102,6 +103,13 @@ func getPerClientSendQueueDepth() int {
- 	return defaultPerClientSendQueueDepth
- }
- 
-+func getPerClientSendQueueMaxAge() time.Duration {
-+	if v, ok := envknob.LookupInt("TS_DEBUG_DERP_PER_CLIENT_SEND_QUEUE_MAX_AGE_MS"); ok {
-+		return time.Duration(v) * time.Millisecond
-+	}
-+	return defaultPerClientSendQueueMaxAge
-+}
-+
- // dupPolicy is a temporary (2021-08-30) mechanism to change the policy
- // of how duplicate connection for the same key are handled.
- type dupPolicy int8
-@@ -216,9 +224,10 @@ type Server struct {
- 	// values that are not allowed to connect. Mesh peers are exempt.
+@@ -217,6 +217,7 @@ type Server struct {
  	disallowedAppNames set.Set[string]
  
--	perClientSendQueueDepth int // Sets the client send queue depth for the server.
--	tcpWriteTimeout         time.Duration
--	clock                   tstime.Clock
-+	perClientSendQueueDepth  int // Sets the client send queue depth for the server.
-+	perClientSendQueueMaxAge time.Duration
-+	tcpWriteTimeout          time.Duration
-+	clock                    tstime.Clock
+ 	perClientSendQueueDepth int // Sets the client send queue depth for the server.
++	sendQueueMaxAge         time.Duration
+ 	tcpWriteTimeout         time.Duration
+ 	clock                   tstime.Clock
  
- 	// sendQueueRingPool holds released pktQueue ring buffers, each a
- 	// *[]pkt of length perClientSendQueueDepth. Most clients are idle
-@@ -453,6 +462,7 @@ func New(privateKey key.NodePrivate, logf logger.Logf) *Server {
+@@ -453,6 +454,10 @@ func New(privateKey key.NodePrivate, logf logger.Logf) *Server {
  	genDroppedCounters()
  
  	s.perClientSendQueueDepth = getPerClientSendQueueDepth()
-+	s.perClientSendQueueMaxAge = getPerClientSendQueueMaxAge()
++	s.sendQueueMaxAge = 3 * time.Millisecond
++	if v, ok := envknob.LookupInt("TS_DEBUG_DERP_PER_CLIENT_SEND_QUEUE_MAX_AGE_MS"); ok {
++		s.sendQueueMaxAge = time.Duration(v) * time.Millisecond
++	}
  	return s
  }
  
-@@ -569,6 +579,7 @@ func genDroppedCounters() {
+@@ -569,6 +574,7 @@ func genDroppedCounters() {
  	}
  
  	dropReasons := []dropReason{
@@ -60,36 +38,7 @@ index c6260b7..81dc639 100644
  		dropReasonUnknownDest,
  		dropReasonUnknownDestOnFwd,
  		dropReasonGoneDisconnected,
-@@ -1507,12 +1518,7 @@ func (c *sclient) handleFrameForwardPacket(_ derp.FrameType, fl uint32) error {
- 		dst.debugLogf("received forwarded packet from %s via %s", srcKey.ShortString(), c.key.ShortString())
- 	}
- 
--	return c.sendPkt(dst, pkt{
--		bs:         contents,
--		buf:        buf,
--		enqueuedAt: c.s.clock.Now(),
--		src:        srcKey,
--	})
-+	return c.sendPkt(dst, pkt{bs: contents, buf: buf, src: srcKey})
- }
- 
- // lookupDest returns the local client, mesh forwarder, or duplicate-client
-@@ -1597,13 +1603,7 @@ func (c *sclient) handleFrameSendPacket(_ derp.FrameType, fl uint32) error {
- 		c.debugLogf("SendPacket for %s, sending directly", dstKey.ShortString())
- 	}
- 
--	p := pkt{
--		bs:         contents,
--		buf:        buf,
--		enqueuedAt: c.s.clock.Now(),
--		src:        c.key,
--	}
--	return c.sendPkt(dst, p)
-+	return c.sendPkt(dst, pkt{bs: contents, buf: buf, src: c.key})
- }
- 
- // setRateLimit updates the receive rate limiter. When bytesPerSec is 0 (rate
-@@ -1699,6 +1699,7 @@ type dropReasonKindLabels struct {
+@@ -1699,6 +1705,7 @@ type dropReasonKindLabels struct {
  type dropReason string
  
  const (
@@ -97,19 +46,21 @@ index c6260b7..81dc639 100644
  	dropReasonUnknownDest      dropReason = "unknown_dest"        // unknown destination pubkey
  	dropReasonUnknownDestOnFwd dropReason = "unknown_dest_on_fwd" // unknown destination pubkey on a derp-forwarded packet
  	dropReasonGoneDisconnected dropReason = "gone_disconnected"   // destination tailscaled disconnected before we could send
-@@ -1738,6 +1739,7 @@ func (s *Server) recordDrop(packetBytes []byte, srcKey, dstKey key.NodePublic, r
+@@ -1738,6 +1745,9 @@ func (s *Server) recordDrop(packetBytes []byte, srcKey, dstKey key.NodePublic, r
  func (c *sclient) sendPkt(dst *sclient, p pkt) error {
  	s := c.s
  	dstKey := dst.key
-+	p.enqueuedAt = s.clock.Now()
++	if p.enqueuedAt.IsZero() {
++		p.enqueuedAt = s.clock.Now()
++	}
  
  	q, pend := &dst.sendQueue, pendSendQueue
  	if disco.LooksLikeDiscoWrapper(p.bs) {
-@@ -2783,12 +2785,19 @@ func (c *sclient) writePending(pend writerPending) (frames int, carry writerPend
+@@ -2783,12 +2793,19 @@ func (c *sclient) writePending(pend writerPending) (frames int, carry writerPend
  		frames++
  	}
  	const queues = pendSendQueue | pendDiscoQueue
-+	maxAge := c.s.perClientSendQueueMaxAge
++	maxAge := c.s.sendQueueMaxAge
  	for budget := max(c.s.perClientSendQueueDepth, 1); pend&queues != 0 && budget > 0; budget-- {
  		q, bit := &c.sendQueue, pendSendQueue
  		if pend&pendDiscoQueue != 0 && (pend&pendSendQueue == 0 || rand.IntN(2) == 0) {
@@ -126,14 +77,14 @@ index c6260b7..81dc639 100644
  			pend &^= bit
  		}
 diff --git a/derp/derpserver/derpserver_test.go b/derp/derpserver/derpserver_test.go
-index d216a08..65f6003 100644
+index d216a08..ed3afaa 100644
 --- a/derp/derpserver/derpserver_test.go
 +++ b/derp/derpserver/derpserver_test.go
 @@ -1198,6 +1198,7 @@ func newForwardTestEnv(tb testing.TB, numDsts int, deliver bool) *forwardTestEnv
  	// one destination's writer drains, and with the default depth
  	// of 32 the server would drop the oldest queued packets.
  	s.perClientSendQueueDepth = 4096
-+	s.perClientSendQueueMaxAge = 0
++	s.sendQueueMaxAge = 0
  
  	ln, err := net.Listen("tcp", "127.0.0.1:0")
  	if err != nil {

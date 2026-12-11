@@ -29,7 +29,7 @@ This project includes components from:
 [`common`](./src/patches/common) patches apply to every image and [`performance`](./src/patches/performance) patches only to performance images. A `tag` or `main` subdirectory limits its patches to that source pin.
 
 - [`10-ace-configurable-allowed-targets`](./src/patches/common/10-ace-configurable-allowed-targets.patch): makes the embedded ACE proxy's allowed `CONNECT` targets configurable via `-ace-allowed-target` and dials public addresses only
-- [`20-startup-validation`](./src/patches/common/20-startup-validation.patch): rejects stray positional arguments, invalid TLS hostnames, and empty mesh targets at startup
+- [`20-startup-validation`](./src/patches/common/20-startup-validation.patch): rejects stray positional arguments, invalid TLS hostnames, empty mesh targets, and an unbindable STUN port at startup
 - [`30-derp-correctness`](./src/patches/common/30-derp-correctness.patch): fixes reconnect notifications, mesh forwarding errors, drop attribution, and queue timing
 - [`40-custom-bootstrap-dns-names`](./src/patches/common/40-custom-bootstrap-dns-names.patch): publishes any `-bootstrap-dns-names` hostname again instead of exiting on non-Tailscale ones
 - [`10-derp-reader-buffer`](./src/patches/performance/10-derp-reader-buffer.patch): 4 KiB standing read buffer (up from 1 KiB)

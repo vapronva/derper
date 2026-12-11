@@ -1,17 +1,8 @@
 diff --git a/derp/derpserver/handler.go b/derp/derpserver/handler.go
-index 39fe987..a8421bb 100644
+index 39fe987..3a56d98 100644
 --- a/derp/derpserver/handler.go
 +++ b/derp/derpserver/handler.go
-@@ -85,16 +85,11 @@ func Handler(s *Server) http.Handler {
- 			ctx = IdealNodeContextKey.WithValue(ctx, v)
- 		}
- 
--		// Replace the hijacked connection's 4KB bufio.Reader with a
--		// smaller one; DERP frame payloads are read with io.ReadFull,
--		// which bypasses the buffer for reads larger than it. Fast-start
--		// clients send their auth frame with the HTTP request, so drain
--		// any buffered bytes first, releasing the old reader when empty.
- 		readConn := netConn
+@@ -94,7 +94,7 @@ func Handler(s *Server) http.Handler {
  		if brw.Reader.Buffered() != 0 {
  			readConn = netutil.NewDrainBufConn(netConn, brw.Reader)
  		}
@@ -21,10 +12,10 @@ index 39fe987..a8421bb 100644
  		// a pooled buffer on demand rather than retaining one per
  		// connection.
 diff --git a/derp/derpserver/handler_test.go b/derp/derpserver/handler_test.go
-index 0da22dd..daf0988 100644
+index 435db2a..9538799 100644
 --- a/derp/derpserver/handler_test.go
 +++ b/derp/derpserver/handler_test.go
-@@ -152,8 +152,8 @@ func TestHandlerTLSReaderSize(t *testing.T) {
+@@ -153,8 +153,8 @@ func TestHandlerTLSReaderSize(t *testing.T) {
  			if p, ok := m.(derp.ReceivedPacket); !ok || !bytes.Equal(p.Data, payload) {
  				t.Fatalf("unexpected packet: %T", m)
  			}
